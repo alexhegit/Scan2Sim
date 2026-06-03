@@ -1,13 +1,33 @@
 #!/usr/bin/env python3
-"""Batch convert all scanned objects to MuJoCo assets."""
+"""Batch convert all scanned objects to MuJoCo assets.
 
+Usage:
+    python convert_batch.py [assets_dir]
+
+Arguments:
+    assets_dir   Directory containing object subfolders (default: ./assets)
+
+Output:
+    Generated MJCF assets are written to ./mjcf/{object_name}/
+"""
+
+import sys
 from pathlib import Path
 
 from scan2sim.core.batch_converter import batch_convert
 
-if __name__ == "__main__":
+
+def main():
     # Source directory containing object subfolders
-    source_dir = Path("/media/alex/MD4T/ws/3DAG/assets")
+    source_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("assets")
+
+    if not source_dir.exists():
+        print(f"Error: Source directory not found: {source_dir}")
+        print(f"Usage: python {sys.argv[0]} [assets_dir]")
+        sys.exit(1)
+
+    print(f"Scanning for objects in: {source_dir}")
+    print(f"Output will be written to: ./mjcf/\n")
 
     # Optional: override densities or colors for specific objects
     density_overrides = {
@@ -26,6 +46,14 @@ if __name__ == "__main__":
         verbose=True,
     )
 
-    print("\n=== Generated Assets ===")
+    print(f"\n{'='*60}")
+    print(f"Generated {len(results)} assets in ./mjcf/:")
     for name, path in sorted(results.items()):
         print(f"  {name}: {path}")
+
+    print(f"\nTo view an asset:")
+    print(f"  python -m mujoco.viewer --mjcf=mjcf/apple/apple.xml")
+
+
+if __name__ == "__main__":
+    main()

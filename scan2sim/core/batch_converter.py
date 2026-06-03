@@ -102,7 +102,7 @@ def convert_object(
 
     Args:
         obj_path: Path to the .obj file.
-        output_dir: Where to write output. Defaults to obj_path.parent / "mujoco".
+        output_dir: Where to write output. Defaults to ./mjcf/{object_name}/.
         density: Material density in kg/m³. Auto-detected if None.
         color_tint: RGBA tint for material. Auto-detected if None.
         unit_scale: Scale factor for unit conversion (default 0.001 for mm→m).
@@ -118,7 +118,7 @@ def convert_object(
 
     object_name = guess_object_name(obj_path)
     if output_dir is None:
-        output_dir = obj_path.parent / "mujoco"
+        output_dir = Path("mjcf") / object_name
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     meshes_dir = output_dir / "meshes"

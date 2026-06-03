@@ -59,3 +59,6 @@ assets/*/mujoco/meshes/
 *.glb
 *.gltf
 *.bin
+
+# Generated MuJoCo assets (regenerable)
+mjcf/
