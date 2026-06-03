@@ -7,16 +7,17 @@ Convert 3D scan data (OBJ meshes with textures) into [MuJoCo](https://mujoco.org
 Scan2Sim takes raw 3D scanner output (e.g. from Revopoint, structured-light, or photogrammetry) and produces self-contained MuJoCo asset directories:
 
 ```
-assets/apple/
-├── apple_0602_1.obj       # Original scan (kept as source)
+assets/apple/              # Original scan (kept as source)
+├── apple_0602_1.obj
 ├── apple_0602_1.mtl
-├── apple_0602_1.jpg
-└── mujoco/                # Generated MuJoCo asset
-    ├── apple.xml          # MJCF model file
-    └── meshes/
-        ├── visual.obj     # Visual mesh (centered, scaled)
-        ├── collision.stl  # Convex hull for collision
-        └── texture.png    # Converted texture
+└── apple_0602_1.jpg
+
+mjcf/apple/                # Generated MuJoCo asset
+├── apple.xml              # MJCF model file
+└── meshes/
+    ├── visual.obj         # Visual mesh (centered, scaled)
+    ├── collision.stl      # Convex hull for collision
+    └── texture.png        # Converted texture
 ```
 
 The pipeline handles:
@@ -41,7 +42,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 
 # Install dependencies
-pip install trimesh mujoco numpy
+pip install trimesh mujoco numpy pyyaml
 
 # Optional: for image conversion (texture jpg → png)
 # sudo apt install imagemagick
@@ -67,19 +68,23 @@ assets/
 Run batch conversion:
 
 ```bash
+# Using the CLI
+scan2sim batch
+
+# Or the simple script
 python3 convert_batch.py
 ```
 
-This will generate `mujoco/` subdirectories for each object with MJCF assets.
+This will generate `mjcf/` subdirectories for each object with MJCF assets.
 
 ### View in MuJoCo
 
 ```bash
-# Load a single asset
-python -m mujoco.viewer --mjcf=assets/apple/mujoco/apple.xml
+# Using the CLI viewer command
+scan2sim viewer mjcf/apple/apple.xml
 
-# Or load any generated asset
-python -m mujoco.viewer --mjcf=assets/lemon/mujoco/lemon.xml
+# Or directly with mujoco viewer
+python -m mujoco.viewer --mjcf=mjcf/apple/apple.xml
 ```
 
 **Viewer controls:**
@@ -88,6 +93,87 @@ python -m mujoco.viewer --mjcf=assets/lemon/mujoco/lemon.xml
 - **Right drag** — pan
 - **Double-click object** — focus
 - **Space** — pause/run simulation
+
+## CLI Commands
+
+### `batch` — Batch Convert
+
+```bash
+# Convert all objects in assets/
+scan2sim batch
+
+# Custom source directory
+scan2sim batch my_scans/
+
+# Custom output directory
+scan2sim batch --output output/
+
+# Override density for specific objects
+scan2sim batch --density apple:750 --density lemon:980
+
+# Override color tint
+scan2sim batch --color apple:1.0,0.5,0.3,1.0
+
+# Load configuration from YAML file
+scan2sim batch --config config/objects.yaml
+
+# Preview without writing files
+scan2sim batch --dry-run
+
+# Quiet mode
+scan2sim batch --quiet
+```
+
+### `convert` — Single File
+
+```bash
+scan2sim convert assets/apple/apple_0602_1.obj
+scan2sim convert file.obj --density 900 --color 1.0,0.0,0.0,1.0
+```
+
+### `list` — Show Supported Types
+
+```bash
+scan2sim list
+```
+
+### `validate` — Check Asset
+
+```bash
+scan2sim validate mjcf/apple/apple.xml
+```
+
+### `info` — Asset Details
+
+```bash
+scan2sim info mjcf/apple/apple.xml
+```
+
+### `viewer` — Launch Viewer
+
+```bash
+scan2sim viewer mjcf/apple/apple.xml
+```
+
+## Configuration File
+
+Create `config/objects.yaml`:
+
+```yaml
+objects:
+  apple:
+    density: 720
+    color: [1.0, 0.5, 0.4, 1.0]
+  lemon:
+    density: 980
+    color: [1.0, 0.9, 0.2, 1.0]
+```
+
+Then use it:
+
+```bash
+scan2sim batch --config config/objects.yaml
+```
 
 ## Included Example Assets
 
@@ -140,33 +226,34 @@ Edit the `<material>` element:
 
 ### Re-generate with Custom Parameters
 
-For systematic changes, modify `convert_batch.py`:
-
-```python
-density_overrides = {
-    "apple": 750,      # Override default 800
-}
-color_overrides = {
-    "apple": [1.0, 0.6, 0.5, 1.0],  # Custom RGBA tint
-}
+```bash
+scan2sim batch --density apple:750 --color apple:1.0,0.6,0.5,1.0
 ```
-
-Then re-run `python3 convert_batch.py`.
 
 ## Project Structure
 
 ```
-scan2sim/
-├── core/
-│   ├── batch_converter.py  # Batch conversion logic
-│   ├── mesh_loader.py      # Load meshes & point clouds
-│   ├── mesh_processor.py   # Simplify, decimate, convex decomposition
-│   ├── physics_props.py    # Estimate mass, inertia, CoM
-│   ├── mjcf_builder.py     # Generate MJCF XML
-│   └── pipeline.py         # End-to-end orchestration
-├── cli/
-│   └── main.py             # Command-line interface
-└── utils/                  # Shared helpers
+Scan2Sim/
+├── assets/                 # Original scan data (source)
+│   ├── apple/
+│   ├── lemon/
+│   └── ...
+├── mjcf/                   # Generated assets (gitignored, regenerable)
+│   ├── apple/
+│   ├── lemon/
+│   └── ...
+├── scan2sim/
+│   ├── cli/
+│   │   └── main.py         # CLI entry point
+│   └── core/
+│       ├── batch_converter.py
+│       ├── mesh_loader.py
+│       ├── mesh_processor.py
+│       ├── physics_props.py
+│       ├── mjcf_builder.py
+│       └── pipeline.py
+├── convert_batch.py        # Simple batch script
+└── README.md
 ```
 
 ## How It Works
@@ -189,6 +276,7 @@ scan2sim/
 - **MuJoCo** ≥ 3.0
 - **Trimesh** — mesh processing
 - **NumPy** — numerical utilities
+- **PyYAML** — configuration file support
 - **ImageMagick** — texture format conversion (optional, for jpg→png)
 
 ## License
