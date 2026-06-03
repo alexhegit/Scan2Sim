@@ -40,23 +40,22 @@ Thumbs.db
 # Jupyter
 .ipynb_checkpoints/
 
-# Data / outputs (keep examples, ignore large user data)
-*.ply
-*.pcd
-*.obj
-*.stl
-*.glb
-*.gltf
-!examples/sample_scans/*
-!examples/output_assets/*
-
 # MuJoCo temp files
 MUJOCO_LOG.TXT
 
-# Generated MuJoCo assets (can be regenerated)
+# Generated / build artifacts
 *.mjb
-assets/*/mujoco/
+*.egg-info/
 
-# Temporary texture conversions
-*.jpg
-!assets/*/*.jpg
+# Auto-generated material files
+material.mtl
+
+# Generated MuJoCo mesh files (can be regenerated from source)
+assets/*/mujoco/meshes/
+
+# Redundant scan formats (keep only .obj + .jpg + .mtl)
+*.ply
+*.pcd
+*.glb
+*.gltf
+*.bin
