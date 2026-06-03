@@ -257,7 +257,9 @@ def batch_convert(
         verbose: Print progress.
 
     Returns:
-        Dict mapping object names to generated MJCF paths.
+        Tuple of (results dict, errors list)
+        results: mapping object names to generated MJCF paths
+        errors: list of (name, error_message) tuples
     """
     source_dir = Path(source_dir)
     output_dir = Path(output_dir) if output_dir else Path("mjcf")
@@ -265,6 +267,7 @@ def batch_convert(
     color_overrides = color_overrides or {}
 
     results = {}
+    errors = []
 
     # Find all subdirectories containing .obj files
     obj_files = []
@@ -275,14 +278,20 @@ def batch_convert(
                 obj_files.extend(objs)
 
     if not obj_files:
-        print(f"No .obj files found in {source_dir}")
-        return results
+        if verbose:
+            print(f"No .obj files found in {source_dir}")
+        return results, errors
 
-    print(f"Found {len(obj_files)} objects to convert\n")
+    if verbose:
+        print(f"Found {len(obj_files)} objects to convert\n")
 
-    for obj_path in obj_files:
+    for idx, obj_path in enumerate(obj_files, 1):
         obj_name = guess_object_name(obj_path)
         obj_output = output_dir / obj_name
+        
+        if verbose:
+            print(f"[{idx}/{len(obj_files)}] Converting {obj_name} ...")
+        
         try:
             mjcf = convert_object(
                 obj_path=obj_path,
@@ -295,11 +304,18 @@ def batch_convert(
             )
             results[obj_name] = mjcf
         except Exception as e:
-            print(f"\n❌ FAILED: {obj_name} — {e}")
+            error_msg = str(e)
+            errors.append((obj_name, error_msg))
+            if verbose:
+                print(f"  ❌ FAILED: {error_msg}")
 
-    print(f"\n{'='*50}")
-    print(f"Batch complete: {len(results)}/{len(obj_files)} succeeded")
-    return results
+    if verbose:
+        print(f"\n{'='*50}")
+        print(f"Batch complete: {len(results)}/{len(obj_files)} succeeded")
+        if errors:
+            print(f"Failed: {len(errors)}")
+
+    return results, errors
 
 
 def _build_mjcf(

@@ -2,12 +2,13 @@
 """Scan2Sim CLI — Convert 3D scans to MuJoCo simulation assets."""
 
 import argparse
+import subprocess
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 import mujoco
-import numpy as np
+import yaml
 
 from scan2sim.core.batch_converter import (
     DEFAULT_COLORS,
@@ -35,6 +36,27 @@ def _parse_override(override_str: str) -> tuple:
     return name.strip(), value.strip()
 
 
+def _load_config(config_path: Path) -> Dict:
+    """Load configuration from YAML file."""
+    with open(config_path, "r") as f:
+        return yaml.safe_load(f)
+
+
+def _apply_config_overrides(
+    density_overrides: Dict[str, float],
+    color_overrides: Dict[str, List[float]],
+    config: Dict,
+) -> None:
+    """Apply configuration file overrides."""
+    if not config or "objects" not in config:
+        return
+    for name, params in config["objects"].items():
+        if "density" in params:
+            density_overrides[name] = float(params["density"])
+        if "color" in params:
+            color_overrides[name] = list(params["color"])
+
+
 def cmd_batch(args):
     """Batch convert all scanned objects in a directory."""
     source_dir = Path(args.source)
@@ -56,7 +78,28 @@ def cmd_batch(args):
             name, value = _parse_override(override)
             color_overrides[name] = _parse_color(value)
 
-    results = batch_convert(
+    # Load config file overrides
+    if args.config:
+        config = _load_config(Path(args.config))
+        _apply_config_overrides(density_overrides, color_overrides, config)
+
+    # Dry run: preview only
+    if args.dry_run:
+        print("DRY RUN — No files will be written\n")
+        print(f"Source: {source_dir}")
+        print(f"Output: {args.output}")
+        print(f"Scale: {args.scale}")
+        print(f"Faces: {args.faces if args.faces else 'keep original'}")
+        print(f"\nOverrides:")
+        if density_overrides:
+            for name, density in sorted(density_overrides.items()):
+                print(f"  {name}: density={density}")
+        if color_overrides:
+            for name, color in sorted(color_overrides.items()):
+                print(f"  {name}: color={color}")
+        return 0
+
+    results, errors = batch_convert(
         source_dir=source_dir,
         output_dir=Path(args.output),
         density_overrides=density_overrides,
@@ -70,13 +113,19 @@ def cmd_batch(args):
         print(f"\n{'='*60}")
         print(f"Generated {len(results)} assets:")
         for name, path in sorted(results.items()):
-            print(f"  {name}: {path}")
+            print(f"  ✅ {name}: {path}")
+
+        if errors:
+            print(f"\n{'='*60}")
+            print(f"FAILED ({len(errors)}):")
+            for name, error in errors:
+                print(f"  ❌ {name}: {error}")
 
         if results:
             example = list(results.keys())[0]
-            print(f"\nTo view: python -m mujoco.viewer --mjcf=mjcf/{example}/{example}.xml")
+            print(f"\nTo view: scan2sim viewer {args.output}/{example}/{example}.xml")
 
-    return len(results)
+    return 0 if not errors else 1
 
 
 def cmd_list(_args):
@@ -95,6 +144,7 @@ def cmd_list(_args):
     print(f"\n{'='*65}")
     print("Override examples:")
     print('  scan2sim batch --density apple:750 --color apple:1.0,0.6,0.5,1.0')
+    print('  scan2sim batch --config config/objects.yaml')
     return 0
 
 
@@ -110,7 +160,7 @@ def cmd_validate(args):
         data = mujoco.MjData(model)
         mujoco.mj_forward(model, data)
 
-        model_name = model.names.decode().split('\x00')[0] if model.names else 'N/A'
+        model_name = model.names.decode().split("\x00")[0] if model.names else "N/A"
         print(f"✅ Valid MJCF: {mjcf_path}")
         print(f"   Model name: {model_name}")
         print(f"   Bodies: {model.nbody}")
@@ -142,7 +192,7 @@ def cmd_info(args):
         data = mujoco.MjData(model)
         mujoco.mj_forward(model, data)
 
-        model_name = model.names.decode().split('\x00')[0] if model.names else 'N/A'
+        model_name = model.names.decode().split("\x00")[0] if model.names else "N/A"
         print(f"Asset: {mjcf_path}")
         print(f"{'='*50}")
 
@@ -216,6 +266,30 @@ def cmd_convert(args):
         return 1
 
 
+def cmd_viewer(args):
+    """Launch MuJoCo viewer for an asset."""
+    mjcf_path = Path(args.mjcf)
+    if not mjcf_path.exists():
+        print(f"Error: File not found: {mjcf_path}", file=sys.stderr)
+        sys.exit(1)
+
+    print(f"Launching MuJoCo viewer: {mjcf_path}")
+    print("Controls: scroll=zoom, left-drag=rotate, right-drag=pan, space=pause")
+    
+    try:
+        subprocess.run(
+            [sys.executable, "-m", "mujoco.viewer", f"--mjcf={mjcf_path}"],
+            check=True,
+        )
+        return 0
+    except subprocess.CalledProcessError as e:
+        print(f"Viewer exited with error: {e}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("\nViewer closed.")
+        return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="scan2sim",
@@ -233,6 +307,8 @@ def main(argv=None):
     batch_parser.add_argument("--color", "-c", action="append", help="Override color: name:r,g,b,a")
     batch_parser.add_argument("--scale", "-s", type=float, default=0.001, help="Unit scale factor (default: 0.001)")
     batch_parser.add_argument("--faces", "-f", type=int, default=None, help="Target face count (default: keep original)")
+    batch_parser.add_argument("--config", help="Load configuration from YAML file")
+    batch_parser.add_argument("--dry-run", action="store_true", help="Preview conversion without writing files")
     batch_parser.add_argument("--quiet", "-q", action="store_true", help="Suppress output")
     batch_parser.set_defaults(func=cmd_batch)
 
@@ -259,6 +335,11 @@ def main(argv=None):
     info_parser = subparsers.add_parser("info", help="Show asset information")
     info_parser.add_argument("mjcf", help="Path to MJCF file")
     info_parser.set_defaults(func=cmd_info)
+
+    # --- viewer ---
+    viewer_parser = subparsers.add_parser("viewer", help="Launch MuJoCo viewer")
+    viewer_parser.add_argument("mjcf", help="Path to MJCF file")
+    viewer_parser.set_defaults(func=cmd_viewer)
 
     args = parser.parse_args(argv)
 
