@@ -1,0 +1,65 @@
+[project]
+name = "scan2sim"
+version = "0.1.0"
+description = "Convert 3D scan data (point clouds / meshes) into MuJoCo simulation assets"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "alexhegit"}
+]
+keywords = ["mujoco", "simulation", "3d-scanning", "point-cloud", "mesh"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+dependencies = [
+    "mujoco>=3.0.0",
+    "numpy>=1.24",
+    "trimesh>=4.0",
+    "open3d>=0.18",
+    "scipy>=1.10",
+    "lxml>=4.9",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov",
+    "black",
+    "ruff",
+]
+vhacd = [
+    "vhacdx",  # Python bindings for V-HACD convex decomposition
+]
+
+[project.scripts]
+scan2sim = "scan2sim.cli.main:main"
+
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["scan2sim*"]
+
+[tool.black]
+line-length = 100
+target-version = ["py310", "py311", "py312"]
+
+[tool.ruff]
+line-length = 100
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
