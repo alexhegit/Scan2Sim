@@ -238,6 +238,7 @@ def convert_object(
 
 def batch_convert(
     source_dir: Path,
+    output_dir: Optional[Path] = None,
     density_overrides: Optional[Dict[str, float]] = None,
     color_overrides: Optional[Dict[str, List[float]]] = None,
     unit_scale: float = 0.001,
@@ -248,6 +249,7 @@ def batch_convert(
 
     Args:
         source_dir: Root directory containing object subfolders.
+        output_dir: Root directory for generated assets. Defaults to ./mjcf.
         density_overrides: Dict of {object_name: density} overrides.
         color_overrides: Dict of {object_name: [r,g,b,a]} overrides.
         unit_scale: Unit conversion factor.
@@ -258,6 +260,7 @@ def batch_convert(
         Dict mapping object names to generated MJCF paths.
     """
     source_dir = Path(source_dir)
+    output_dir = Path(output_dir) if output_dir else Path("mjcf")
     density_overrides = density_overrides or {}
     color_overrides = color_overrides or {}
 
@@ -279,9 +282,11 @@ def batch_convert(
 
     for obj_path in obj_files:
         obj_name = guess_object_name(obj_path)
+        obj_output = output_dir / obj_name
         try:
             mjcf = convert_object(
                 obj_path=obj_path,
+                output_dir=obj_output,
                 density=density_overrides.get(obj_name),
                 color_tint=color_overrides.get(obj_name),
                 unit_scale=unit_scale,
