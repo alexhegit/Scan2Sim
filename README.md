@@ -187,6 +187,14 @@ scan2sim batch --config config/objects.yaml
 
 All assets are ready to load in MuJoCo for physics simulation.
 
+### Preview: Ginger in MuJoCo
+
+Below is a screenshot of the scanned ginger loaded in MuJoCo with texture and physics:
+
+![Ginger in MuJoCo](docs/images/ginger_preview.png)
+
+*Generated from `mjcf/ginger/ginger.xml` — showing the textured visual mesh and convex hull collision geometry.*
+
 ## Customizing Physical Properties
 
 The generated MJCF files are **plain-text XML** — you can edit them directly without re-running the conversion.
